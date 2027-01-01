@@ -82,9 +82,12 @@ function validDateString(value) {
 }
 
 app.get("/api/health", (req, res) => {
+    // Booleans only — never environment values.
     res.json({
         ok: true,
         database: db.usingTurso ? "turso" : "local-file",
+        tursoConfigured: db.tursoConfigured,
+        databaseConfigError: db.databaseConfigError,
         jwtSecretConfigured: auth.secretConfigured
     });
 });

@@ -10,18 +10,40 @@ const path = require("path");
 
 const projectRoot = path.join(__dirname, "..");
 
-const usingTurso = Boolean(process.env.TURSO_DATABASE_URL);
+// Environment values are often pasted with surrounding quotes or spaces,
+// and a Turso URL copied without its scheme makes createClient throw at
+// startup — which on Vercel is a FUNCTION_INVOCATION_FAILED on every
+// route. Normalise defensively, and never let database configuration
+// crash the whole function: fall back to a temporary database and report
+// the problem through /api/health instead.
+function cleanEnvValue(value) {
+    if (!value) return "";
+    return value.trim().replace(/^["']|["']$/g, "").trim();
+}
 
-function createDatabaseClient() {
-    if (usingTurso) {
-        // Pure-JavaScript HTTP client: no native binary to bundle, which
-        // is what serverless platforms like Vercel need.
-        const { createClient } = require("@libsql/client/http");
-        return createClient({
-            url: process.env.TURSO_DATABASE_URL,
-            authToken: process.env.TURSO_AUTH_TOKEN || undefined
-        });
-    }
+const tursoUrlRaw = cleanEnvValue(process.env.TURSO_DATABASE_URL);
+const tursoAuthToken = cleanEnvValue(process.env.TURSO_AUTH_TOKEN);
+const tursoConfigured = Boolean(tursoUrlRaw);
+
+function normalizeTursoUrl(value) {
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value;
+    return "libsql://" + value;
+}
+
+let usingTurso = false;
+let databaseConfigError = false;
+
+function createTursoClient() {
+    // Pure-JavaScript HTTP client: no native binary to bundle, which
+    // is what serverless platforms like Vercel need.
+    const { createClient } = require("@libsql/client/http");
+    return createClient({
+        url: normalizeTursoUrl(tursoUrlRaw),
+        authToken: tursoAuthToken || undefined
+    });
+}
+
+function createLocalClient() {
     const { createClient } = require("@libsql/client");
     let databasePath = process.env.DATABASE_PATH
         ? path.resolve(projectRoot, process.env.DATABASE_PATH)
@@ -43,6 +65,36 @@ function createDatabaseClient() {
         }
     }
     return createClient({ url: "file:" + databasePath });
+}
+
+function createDatabaseClient() {
+    if (tursoConfigured) {
+        try {
+            const tursoClient = createTursoClient();
+            usingTurso = true;
+            return tursoClient;
+        } catch (error) {
+            databaseConfigError = true;
+            console.error(
+                "WARNING: TURSO_DATABASE_URL is set but invalid (" +
+                    error.message +
+                    "); falling back to a temporary database. " +
+                    "Fix the value in the deployment environment variables."
+            );
+        }
+    }
+    try {
+        return createLocalClient();
+    } catch (error) {
+        databaseConfigError = true;
+        console.error(
+            "WARNING: local database could not be opened (" +
+                error.message +
+                "); using an in-memory database."
+        );
+        const { createClient } = require("@libsql/client");
+        return createClient({ url: ":memory:" });
+    }
 }
 
 const client = createDatabaseClient();
@@ -82,7 +134,13 @@ function ensureSchema() {
                 ON results(user_id, local_date);
             CREATE INDEX IF NOT EXISTS idx_results_user_snippet
                 ON results(user_id, snippet_id);
-        `);
+        `).catch((error) => {
+            // Do not cache a failure forever: a fixed environment
+            // variable or a transient Turso error should recover on
+            // the next request instead of failing until restart.
+            schemaReady = null;
+            throw error;
+        });
     }
     return schemaReady;
 }
@@ -296,6 +354,8 @@ async function profileData(userId, today) {
 module.exports = {
     client,
     usingTurso,
+    tursoConfigured,
+    databaseConfigError,
     publicUser,
     createUser,
     findUserById,
