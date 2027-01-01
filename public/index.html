@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>donkeytype</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <main class="app">
+        <header class="app-header">
+            <h1>donkeytype</h1>
+            <div class="header-actions">
+                <div class="timer" id="timer" aria-label="Elapsed time">0:00.0</div>
+                <div class="auth-actions" id="auth-actions">
+                    <button type="button" class="btn" id="login-button">Log in</button>
+                    <button type="button" class="btn btn-accent" id="register-button">Register</button>
+                </div>
+                <div class="auth-actions" id="user-actions" hidden>
+                    <button type="button" class="btn" id="profile-button"></button>
+                    <button type="button" class="btn" id="logout-button">Log out</button>
+                </div>
+            </div>
+        </header>
+
+        <div id="typing-view">
+            <section class="controls" aria-label="Snippet controls">
+                <div class="language-picker" role="group" aria-label="Language">
+                    <button type="button" class="language-button is-active" data-language="cpp">C++</button>
+                    <button type="button" class="language-button" data-language="java">Java</button>
+                    <button type="button" class="language-button" data-language="python">Python</button>
+                </div>
+
+                <div class="difficulty-picker" role="group" aria-label="Difficulty">
+                    <button type="button" class="difficulty-button is-active" data-difficulty="beginner">Beginner</button>
+                    <button type="button" class="difficulty-button" data-difficulty="intermediate">Intermediate</button>
+                    <button type="button" class="difficulty-button" data-difficulty="hard">Hard</button>
+                </div>
+
+                <p class="current-snippet" id="snippet-title">Loading snippet...</p>
+
+                <button type="button" id="next-button">Next snippet</button>
+                <button type="button" id="restart-button">Restart</button>
+            </section>
+
+            <p class="status" id="status" aria-live="polite">Click the code and start typing.</p>
+
+            <section
+                class="code-area"
+                id="code-area"
+                tabindex="0"
+                role="textbox"
+                aria-label="Code typing area"
+                aria-describedby="typing-hint"
+            ></section>
+
+            <p class="hint" id="typing-hint">
+                Brackets auto-close like an editor, and Enter fills indentation automatically.
+                Fix mistakes with Backspace. Esc restarts.
+            </p>
+
+            <section class="results" id="results" hidden aria-label="Results">
+                <h2>Results</h2>
+                <div class="results-grid">
+                    <div class="result-stat">
+                        <span class="result-value" id="result-wpm">0</span>
+                        <span class="result-label">WPM</span>
+                    </div>
+                    <div class="result-stat">
+                        <span class="result-value" id="result-accuracy">0%</span>
+                        <span class="result-label">Accuracy</span>
+                    </div>
+                    <div class="result-stat">
+                        <span class="result-value" id="result-time">0:00.0</span>
+                        <span class="result-label">Time</span>
+                    </div>
+                    <div class="result-stat">
+                        <span class="result-value" id="result-best">-</span>
+                        <span class="result-label">Personal best</span>
+                    </div>
+                </div>
+                <p class="result-missed" id="result-missed"></p>
+                <p class="result-save" id="result-save"></p>
+            </section>
+        </div>
+
+        <section id="profile-view" hidden aria-label="Profile">
+            <div class="profile-header">
+                <div>
+                    <h2 id="profile-name">Profile</h2>
+                    <p class="profile-meta" id="profile-meta"></p>
+                </div>
+                <button type="button" class="btn" id="back-button">Back to typing</button>
+            </div>
+
+            <div class="results-grid profile-stats">
+                <div class="result-stat">
+                    <span class="result-value" id="stat-current-streak">0</span>
+                    <span class="result-label">Day streak</span>
+                </div>
+                <div class="result-stat">
+                    <span class="result-value" id="stat-longest-streak">0</span>
+                    <span class="result-label">Longest streak</span>
+                </div>
+                <div class="result-stat">
+                    <span class="result-value" id="stat-total">0</span>
+                    <span class="result-label">Snippets done</span>
+                </div>
+                <div class="result-stat">
+                    <span class="result-value" id="stat-best-wpm">0</span>
+                    <span class="result-label">Best WPM</span>
+                </div>
+                <div class="result-stat">
+                    <span class="result-value" id="stat-avg-wpm">0</span>
+                    <span class="result-label">Average WPM</span>
+                </div>
+                <div class="result-stat">
+                    <span class="result-value" id="stat-avg-accuracy">0%</span>
+                    <span class="result-label">Average accuracy</span>
+                </div>
+            </div>
+
+            <h3>Activity</h3>
+            <div class="activity-calendar" id="activity-calendar"></div>
+            <p class="hint">Complete at least one snippet a day to keep your streak alive.</p>
+
+            <h3>By language</h3>
+            <div id="language-stats"></div>
+
+            <h3>Recent history</h3>
+            <div id="history-list"></div>
+        </section>
+    </main>
+
+    <dialog class="auth-dialog" id="auth-dialog">
+        <form id="auth-form" method="dialog">
+            <h2 id="auth-title">Log in</h2>
+            <label id="username-field" hidden>
+                Username
+                <input type="text" id="auth-username" autocomplete="username" minlength="3" maxlength="30">
+            </label>
+            <label>
+                <span id="auth-email-label">Email or username</span>
+                <input type="text" id="auth-email" autocomplete="username" required>
+            </label>
+            <label>
+                Password
+                <input type="password" id="auth-password" autocomplete="current-password" minlength="8" required>
+            </label>
+            <p class="auth-error" id="auth-error" role="alert"></p>
+            <div class="auth-form-actions">
+                <button type="submit" class="btn btn-accent" id="auth-submit">Log in</button>
+                <button type="button" class="btn" id="auth-toggle">Need an account? Register</button>
+                <button type="button" class="btn" id="auth-close">Close</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="js/snippets.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/account.js"></script>
+</body>
+</html>

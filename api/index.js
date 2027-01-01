@@ -1,0 +1,4 @@
+"use strict";
+
+// Vercel serverless entry point: the whole Express app runs as one function.
+module.exports = require("../server/server.js");
