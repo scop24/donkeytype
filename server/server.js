@@ -82,7 +82,11 @@ function validDateString(value) {
 }
 
 app.get("/api/health", (req, res) => {
-    res.json({ ok: true });
+    res.json({
+        ok: true,
+        database: db.usingTurso ? "turso" : "local-file",
+        jwtSecretConfigured: auth.secretConfigured
+    });
 });
 
 app.post("/api/auth/register", rateLimitAuth, async (req, res, next) => {

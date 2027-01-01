@@ -7,27 +7,45 @@
 
 const fs = require("fs");
 const path = require("path");
-const { createClient } = require("@libsql/client");
 
 const projectRoot = path.join(__dirname, "..");
 
-function databaseUrl() {
-    if (process.env.TURSO_DATABASE_URL) {
-        return process.env.TURSO_DATABASE_URL;
+const usingTurso = Boolean(process.env.TURSO_DATABASE_URL);
+
+function createDatabaseClient() {
+    if (usingTurso) {
+        // Pure-JavaScript HTTP client: no native binary to bundle, which
+        // is what serverless platforms like Vercel need.
+        const { createClient } = require("@libsql/client/http");
+        return createClient({
+            url: process.env.TURSO_DATABASE_URL,
+            authToken: process.env.TURSO_AUTH_TOKEN || undefined
+        });
     }
-    const databasePath = process.env.DATABASE_PATH
+    const { createClient } = require("@libsql/client");
+    let databasePath = process.env.DATABASE_PATH
         ? path.resolve(projectRoot, process.env.DATABASE_PATH)
         : path.join(projectRoot, "data", "trainer.db");
-    if (databasePath !== ":memory:") {
-        fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+    if (process.env.VERCEL && !process.env.DATABASE_PATH) {
+        // Serverless filesystem is read-only apart from /tmp. This keeps
+        // the site loading (data will not persist) until Turso is set up.
+        console.error(
+            "WARNING: TURSO_DATABASE_URL is not set; using a temporary " +
+                "database that will not persist."
+        );
+        databasePath = "/tmp/trainer.db";
     }
-    return "file:" + databasePath;
+    if (databasePath !== ":memory:") {
+        try {
+            fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+        } catch (error) {
+            console.error("Could not create database directory:", error);
+        }
+    }
+    return createClient({ url: "file:" + databasePath });
 }
 
-const client = createClient({
-    url: databaseUrl(),
-    authToken: process.env.TURSO_AUTH_TOKEN || undefined
-});
+const client = createDatabaseClient();
 
 let schemaReady = null;
 function ensureSchema() {
@@ -277,6 +295,7 @@ async function profileData(userId, today) {
 
 module.exports = {
     client,
+    usingTurso,
     publicUser,
     createUser,
     findUserById,

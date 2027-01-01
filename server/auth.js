@@ -3,11 +3,21 @@
 const crypto = require("crypto");
 
 const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
+const secretConfigured = Boolean(process.env.JWT_SECRET);
 const secret =
-    process.env.JWT_SECRET || "dev-only-secret-change-me-in-production";
+    process.env.JWT_SECRET ||
+    (process.env.NODE_ENV === "production"
+        ? require("crypto").randomBytes(32).toString("hex")
+        : "dev-only-secret-change-me-in-production");
 
-if (!process.env.JWT_SECRET && process.env.NODE_ENV === "production") {
-    throw new Error("JWT_SECRET must be set in production");
+if (!secretConfigured && process.env.NODE_ENV === "production") {
+    // Do not crash the whole site: fall back to a per-instance secret so
+    // pages still load. Sessions will not survive restarts until
+    // JWT_SECRET is set in the deployment environment.
+    console.error(
+        "WARNING: JWT_SECRET is not set. Set it in your deployment " +
+            "environment variables; sessions will reset on restart."
+    );
 }
 
 // Passwords are hashed with scrypt (built into Node) and a random salt.
@@ -99,6 +109,7 @@ function clearAuthCookie(res) {
 }
 
 module.exports = {
+    secretConfigured,
     hashPassword,
     verifyPassword,
     signToken,
